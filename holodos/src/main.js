@@ -40,6 +40,7 @@ db.exec("PRAGMA journal_mode=WAL; PRAGMA busy_timeout=5000; PRAGMA foreign_keys=
 db.exec("CREATE TABLE IF NOT EXISTS players(id TEXT PRIMARY KEY,login TEXT NOT NULL,balance INTEGER NOT NULL DEFAULT 0,last_opened INTEGER NOT NULL DEFAULT 0,opens INTEGER NOT NULL DEFAULT 0,wins INTEGER NOT NULL DEFAULT 0,jackpots INTEGER NOT NULL DEFAULT 0);");
 db.exec("CREATE TABLE IF NOT EXISTS seen(message_id TEXT PRIMARY KEY,created_at INTEGER NOT NULL);");
 db.exec("CREATE TABLE IF NOT EXISTS duels(id INTEGER PRIMARY KEY AUTOINCREMENT,initiator_id TEXT NOT NULL,initiator_login TEXT NOT NULL,opponent_login TEXT NOT NULL,opponent_id TEXT,wager INTEGER NOT NULL CHECK(wager>0),status TEXT NOT NULL DEFAULT 'pending' CHECK(status IN ('pending','accepted','declined','expired','cancelled')),created_at INTEGER NOT NULL,expires_at INTEGER NOT NULL,resolved_at INTEGER,winner_id TEXT,fee INTEGER NOT NULL DEFAULT 0);");
+db.exec('CREATE TABLE IF NOT EXISTS duel_rehab(player_id TEXT PRIMARY KEY NOT NULL,expires_at INTEGER NOT NULL)');
 db.exec('CREATE TABLE IF NOT EXISTS duel_recipient_blocks(login TEXT PRIMARY KEY NOT NULL)');
 db.exec("CREATE INDEX IF NOT EXISTS idx_duels_pending ON duels(status,opponent_login,expires_at);");
 db.exec("CREATE TABLE IF NOT EXISTS shop_orders(id INTEGER PRIMARY KEY AUTOINCREMENT,player_id TEXT NOT NULL,login TEXT NOT NULL,vp INTEGER NOT NULL CHECK(vp IN (240,475,1000)),price INTEGER NOT NULL CHECK(price>0),status TEXT NOT NULL DEFAULT 'pending' CHECK(status IN ('pending','fulfilled','cancelled')),created_at INTEGER NOT NULL,updated_at INTEGER NOT NULL);");
@@ -115,6 +116,8 @@ function duelChallenge(login,id,target,wager,mid,now){
   if(target===botLogin)return '@'+login+', Лёха в дуэли не участвует.';
   if(!Number.isSafeInteger(wager)||wager<1||wager>100000000)return '@'+login+', ставка должна быть от 1 до 100 000 000 W.';
   if(db.prepare('SELECT 1 FROM duel_recipient_blocks WHERE login=?').get(target))return '@'+login+', входящие дуэли для @'+target+' закрыты.';
+  if(db.prepare('SELECT 1 FROM duel_rehab WHERE player_id=? AND expires_at>?').get(id,now))return '@'+login+', у тебя ещё действует пауза в дуэлях.';
+  if(db.prepare('SELECT 1 FROM duel_rehab JOIN players ON players.id=duel_rehab.player_id WHERE players.login=? COLLATE NOCASE AND duel_rehab.expires_at>?').get(target,now))return '@'+login+', у @'+target+' сейчас пауза в дуэлях.';
   const sender=player(id,login);
   const ownCooldown=duelCooldownMs(id,now);
   if(ownCooldown>0)return '@'+login+', после дуэли подожди ещё '+duelCooldownTime(ownCooldown)+'.';
@@ -272,6 +275,16 @@ async function handle(login,id,msg,mid,now){
   if(!seen(mid,now))return null;
   const p=player(id,login);
   return '@'+login+': открытий '+p.opens+', выигрышей '+p.wins+', W-джекпотов '+p.jackpots+', баланс '+p.balance+' W.';
+ });
+ else if(cmd==='!рехаб')output=transaction(()=>{
+  if(!seen(mid,now))return null;
+  const reply='@'+login+', в Холодосе пусто. Мама ещё на работе. Дуэли на паузе на 24 часа!';
+  if(db.prepare('SELECT 1 FROM duel_rehab WHERE player_id=? AND expires_at>?').get(id,now))return '@'+login+', мама ещё на работе. Пауза в дуэлях пока действует.';
+  player(id,login);
+  db.prepare('INSERT INTO duel_rehab(player_id,expires_at) VALUES(?,?) ON CONFLICT(player_id) DO UPDATE SET expires_at=excluded.expires_at').run(id,now+86400000);
+  expireDuels(now);
+  db.prepare("UPDATE duels SET status='cancelled',resolved_at=? WHERE status='pending' AND (initiator_id=? OR opponent_login=?)").run(now,id,login);
+  return reply;
  });
  else if(cmd==='!кейсы')output=transaction(()=>seen(mid,now)?"Проверь свой кейсы готовые к открытию! https://wariouss.up.railway.app/cases":null);
  else if(cmd==='!магазин')output=transaction(()=>seen(mid,now)?shopText():null);
