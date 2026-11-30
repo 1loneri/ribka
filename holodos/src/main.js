@@ -278,7 +278,7 @@ async function handle(login,id,msg,mid,now){
  });
  else if(cmd==='!рехаб')output=transaction(()=>{
   if(!seen(mid,now))return null;
-  const reply='@'+login+', в Холодосе пусто. Мама ещё на работе. Дуэли на паузе на 24 часа!';
+  const reply='В холодосе пусто, мама еще не принесла с работы. Дуэли на паузе 24ч.';
   if(db.prepare('SELECT 1 FROM duel_rehab WHERE player_id=? AND expires_at>?').get(id,now))return '@'+login+', мама ещё на работе. Пауза в дуэлях пока действует.';
   player(id,login);
   db.prepare('INSERT INTO duel_rehab(player_id,expires_at) VALUES(?,?) ON CONFLICT(player_id) DO UPDATE SET expires_at=excluded.expires_at').run(id,now+86400000);
