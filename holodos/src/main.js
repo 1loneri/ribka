@@ -273,6 +273,7 @@ async function handle(login,id,msg,mid,now){
   const p=player(id,login);
   return '@'+login+': открытий '+p.opens+', выигрышей '+p.wins+', W-джекпотов '+p.jackpots+', баланс '+p.balance+' W.';
  });
+ else if(cmd==='!кейсы')output=transaction(()=>seen(mid,now)?"Проверь свой кейсы готовые к открытию! https://wariouss.up.railway.app/cases":null);
  else if(cmd==='!магазин')output=transaction(()=>seen(mid,now)?shopText():null);
  else if(/^!купить\s+(240|475|1000)(?:\s*vp)?$/.test(cmd)){
   const vp=Number(/^!купить\s+(240|475|1000)/.exec(cmd)[1]);
