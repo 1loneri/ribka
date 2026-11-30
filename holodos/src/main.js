@@ -286,6 +286,23 @@ async function handle(login,id,msg,mid,now){
   db.prepare("UPDATE duels SET status='cancelled',resolved_at=? WHERE status='pending' AND (initiator_id=? OR opponent_login=?)").run(now,id,login);
   return reply;
  });
+ else if(cmd==='!чмок'||/^!чмок\s/.test(cmd))output=transaction(()=>{
+  if(!seen(mid,now))return null;
+  if(cmd==='!чмок')return 'Чмок, @'+login+'!';
+  const match=/^!чмок\s+@?([a-z0-9_]{1,25})$/.exec(cmd);
+  if(!match)return '@'+login+', используй !чмок @ник.';
+  const target=match[1];
+  if(target===login.toLowerCase())return 'Чмок, @'+login+'!';
+  const recipient=db.prepare('SELECT id,login,balance FROM players WHERE login=? COLLATE NOCASE LIMIT 1').get(target);
+  if(!recipient)return '@'+login+', игрок @'+target+' не найден в Холодосе.';
+  if(recipient.id===id)return 'Чмок, @'+login+'!';
+  const amount=5;
+  if(!Number.isSafeInteger(recipient.balance+amount))return '@'+login+', баланс получателя достиг предела.';
+  const debit=db.prepare('UPDATE players SET balance=balance-? WHERE id=? AND balance>=?').run(amount,id,amount);
+  if(debit.changes!==1)return '@'+login+', для чмока нужно 5 W.';
+  db.prepare('UPDATE players SET balance=balance+? WHERE id=?').run(amount,recipient.id);
+  return '@'+login+' чмокает @'+recipient.login+' и передаёт 5 W!';
+ });
  else if(cmd==='!кейсы')output=transaction(()=>seen(mid,now)?"Проверь свой кейсы готовые к открытию! https://wariouss.up.railway.app/cases":null);
  else if(cmd==='!магазин')output=transaction(()=>seen(mid,now)?shopText():null);
  else if(/^!купить\s+(240|475|1000)(?:\s*vp)?$/.test(cmd)){
