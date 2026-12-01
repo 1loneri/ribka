@@ -291,7 +291,7 @@ async function handle(login,id,msg,mid,now){
    targetLogin=target.login;
   }
   const rehab=db.prepare('SELECT expires_at,manual_release FROM duel_rehab WHERE player_id=?').get(targetId);
-  if(rehab?.expires_at>now)return '@'+login+', до конца рехаба @'+targetLogin+' ещё '+Math.ceil((rehab.expires_at-now)/60000)+' мин.';
+  if(rehab?.expires_at>now&&(cmd==='!рехаб'||(cmd==='!анрехаб'&&!site.isAdminIdentity({player_id:id,login}))))return '@'+login+', до конца рехаба @'+targetLogin+' ещё '+Math.ceil((rehab.expires_at-now)/60000)+' мин.';
   if(cmd!=='!рехаб'){
    if(!rehab)return '@'+login+', у @'+targetLogin+' нет активного рехаба.';
    db.prepare('DELETE FROM duel_rehab WHERE player_id=?').run(targetId);
