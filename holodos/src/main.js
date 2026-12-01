@@ -277,14 +277,24 @@ async function handle(login,id,msg,mid,now){
   const p=player(id,login);
   return '@'+login+': открытий '+p.opens+', выигрышей '+p.wins+', W-джекпотов '+p.jackpots+', баланс '+p.balance+' W.';
  });
- else if(cmd==='!рехаб'||cmd==='!анрехаб')output=transaction(()=>{
+ else if(cmd==='!рехаб'||cmd==='!анрехаб'||/^!анрехаб\s/.test(cmd))output=transaction(()=>{
   if(!seen(mid,now))return null;
-  const rehab=db.prepare('SELECT expires_at,manual_release FROM duel_rehab WHERE player_id=?').get(id);
-  if(rehab?.expires_at>now)return '@'+login+', до конца рехаба ещё '+Math.ceil((rehab.expires_at-now)/60000)+' мин.';
-  if(cmd==='!анрехаб'){
-   if(!rehab)return '@'+login+', у тебя нет активного рехаба.';
-   db.prepare('DELETE FROM duel_rehab WHERE player_id=?').run(id);
-   return '@'+login+', рехаб снят. Можно снова дуэлиться!';
+  let targetId=id,targetLogin=login;
+  if(/^!анрехаб\s/.test(cmd)){
+   if(!site.isAdminIdentity({player_id:id,login}))return '@'+login+', снимать чужой рехаб могут только администраторы.';
+   const match=/^!анрехаб\s+@?([a-z0-9_]{1,25})$/.exec(cmd);
+   if(!match)return '@'+login+', используй !анрехаб @ник.';
+   const target=db.prepare('SELECT id,login FROM players WHERE login=? COLLATE NOCASE LIMIT 1').get(match[1]);
+   if(!target)return '@'+login+', игрок @'+match[1]+' не найден.';
+   targetId=target.id;
+   targetLogin=target.login;
+  }
+  const rehab=db.prepare('SELECT expires_at,manual_release FROM duel_rehab WHERE player_id=?').get(targetId);
+  if(rehab?.expires_at>now)return '@'+login+', до конца рехаба @'+targetLogin+' ещё '+Math.ceil((rehab.expires_at-now)/60000)+' мин.';
+  if(cmd!=='!рехаб'){
+   if(!rehab)return '@'+login+', у @'+targetLogin+' нет активного рехаба.';
+   db.prepare('DELETE FROM duel_rehab WHERE player_id=?').run(targetId);
+   return '@'+targetLogin+', рехаб снят. Можно снова дуэлиться!';
   }
   if(rehab?.manual_release)return '@'+login+', срок рехаба истёк. Напиши !анрехаб, чтобы снова дуэлиться.';
   const minutes=randomInt(10,61);
