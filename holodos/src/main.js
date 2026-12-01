@@ -42,6 +42,7 @@ db.exec("CREATE TABLE IF NOT EXISTS seen(message_id TEXT PRIMARY KEY,created_at 
 db.exec("CREATE TABLE IF NOT EXISTS duels(id INTEGER PRIMARY KEY AUTOINCREMENT,initiator_id TEXT NOT NULL,initiator_login TEXT NOT NULL,opponent_login TEXT NOT NULL,opponent_id TEXT,wager INTEGER NOT NULL CHECK(wager>0),status TEXT NOT NULL DEFAULT 'pending' CHECK(status IN ('pending','accepted','declined','expired','cancelled')),created_at INTEGER NOT NULL,expires_at INTEGER NOT NULL,resolved_at INTEGER,winner_id TEXT,fee INTEGER NOT NULL DEFAULT 0);");
 db.exec('CREATE TABLE IF NOT EXISTS duel_rehab(player_id TEXT PRIMARY KEY NOT NULL,expires_at INTEGER NOT NULL)');
 if(!db.prepare('PRAGMA table_info(duel_rehab)').all().some(column=>column.name==='manual_release'))db.exec('ALTER TABLE duel_rehab ADD COLUMN manual_release INTEGER NOT NULL DEFAULT 0');
+db.prepare('UPDATE duel_rehab SET expires_at=expires_at-?,manual_release=1 WHERE manual_release=0 AND expires_at>?').run(23*60*60*1000,Date.now());
 db.exec('CREATE TABLE IF NOT EXISTS duel_recipient_blocks(login TEXT PRIMARY KEY NOT NULL)');
 db.exec("CREATE INDEX IF NOT EXISTS idx_duels_pending ON duels(status,opponent_login,expires_at);");
 db.exec("CREATE TABLE IF NOT EXISTS shop_orders(id INTEGER PRIMARY KEY AUTOINCREMENT,player_id TEXT NOT NULL,login TEXT NOT NULL,vp INTEGER NOT NULL CHECK(vp IN (240,475,1000)),price INTEGER NOT NULL CHECK(price>0),status TEXT NOT NULL DEFAULT 'pending' CHECK(status IN ('pending','fulfilled','cancelled')),created_at INTEGER NOT NULL,updated_at INTEGER NOT NULL);");
