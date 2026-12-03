@@ -55,7 +55,7 @@ export function createNewYearCase(db,transaction,enabled=()=>true,awardEvent,rew
   return transaction(()=>{
    const row=db.prepare('SELECT frame_id FROM new_year_case_2027 WHERE player_id=?').get(id);
    if(!row)throw Object.assign(Error('Новогодний кейс ещё не выдан.'),{status:404});
-   if(row.frame_id){const result=awardEvent(id,rewardId(row.frame_id),'new-year','new-year-2027:'+id,now);return {frame:result.frame||null,label:result.label};}
+   if(row.frame_id){const previous=db.prepare('SELECT reward_json FROM case_openings WHERE request_id=? AND player_id=?').get('new-year-2027:'+id,id);const result=previous?JSON.parse(previous.reward_json):rewardOptions[rewardId(row.frame_id)];return {frame:result?.frame||null,label:result?.label||frameCatalog[row.frame_id]};}
    if(!enabled('case:new-year'))throw Object.assign(Error('Кейс выключен администратором.'),{status:409});
    const config=settings();
    const owned=new Set(db.prepare('SELECT frame_id FROM frame_inventory WHERE player_id=?').all(id).map(item=>item.frame_id));
