@@ -2363,3 +2363,12 @@ body[data-site-theme="gta6"] #profile-content :is(.stat span,.profile-muted,.mut
  #view-casino .slot-game .small-pill {max-width:100%; line-height:1.3}
  #spin-button {width:100%; min-width:0; white-space:normal; overflow-wrap:anywhere}
 }
+
+.equipped-avatar[data-equipped-frame="signal-ring"]::after{inset:-24%;background-image:url('/assets/frame-signal-ring.webp')}
+.equipped-avatar[data-equipped-frame="mercury-ring"]::after{inset:-24%;background-image:url('/assets/frame-mercury-ring.webp')}
+.equipped-avatar[data-equipped-frame="hud-ring"]::after{inset:-34%;background-image:url('/assets/frame-hud-ring.webp')}
+@media(prefers-reduced-motion:no-preference){
+ .equipped-avatar[data-equipped-frame="mercury-ring"]::after,
+ .owned-frame[data-equip-frame="mercury-ring"] img{animation:mercury-ring-turn 9s linear infinite}
+}
+@keyframes mercury-ring-turn{to{transform:rotate(1turn)}}
