@@ -317,7 +317,7 @@ export function createSite({db,publicUrl,app,tokenRequest,validate,player,transa
     if(path==='/api/shop/vip'){json(res,200,vipShop.settings());return true;}
     if(path==='/api/chat-leaderboard'){json(res,200,chatLeaderboard(url.searchParams.get('page')));return true;}
     if(path==='/api/leaderboard'){json(res,200,leaderboard(url.searchParams.get('page')));return true;}
-    if(path==='/api/cases/secret'){const session=getSession(req);json(res,200,{award:session&&controls.enabled('case:permafrost')?secretCases.status(session.player_id):null});return true;}
+    if(path==='/api/cases/secret'){const session=getSession(req);json(res,200,{description:secretCases.settings().description,award:session&&controls.enabled('case:permafrost')?secretCases.status(session.player_id):null});return true;}
     if(path==='/api/cases'){json(res,200,{cases:publicCases(),previewOnly:false,activeCaseIds:['chat','coins','donation','twitch','vip','subscriber']});return true;}
     if(path==='/api/reviews'){const session=getSession(req);json(res,200,{reviews:reviews.list(),eligibleOrders:reviews.eligible(session)});return true;}
     if(path==='/api/frames'){json(res,200,{frames:frames.publicFrames((url.searchParams.get('logins')||'').toLowerCase().split(',')),cosmetics:cosmetics.publicLooks((url.searchParams.get('logins')||'').toLowerCase().split(','))});return true;}

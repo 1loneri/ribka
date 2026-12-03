@@ -31,20 +31,25 @@ export function createSecretCases(db, transaction, start = Date.now(), enabled =
   db.exec('ALTER TABLE secret_case_awards ADD COLUMN reward_pool TEXT');
  }
  db.prepare('INSERT OR IGNORE INTO secret_case_schedule VALUES(1,?)').run(start + 72*hour);
- db.prepare('INSERT OR IGNORE INTO secret_case_settings VALUES(1,1,72,?)').run(JSON.stringify(rewards));
+ if(!db.prepare('PRAGMA table_info(secret_case_settings)').all().some(column=>column.name==='description')){
+  db.exec("ALTER TABLE secret_case_settings ADD COLUMN description TEXT NOT NULL DEFAULT 'Раз в 3 дня выпадает одному случайному игроку. Награду можно получить при открытии кейса.'");
+ }
+ db.prepare('INSERT OR IGNORE INTO secret_case_settings(id,enabled,hours,rewards) VALUES(1,1,72,?)').run(JSON.stringify(rewards));
 
  function notify(key, id, title, body, url, now) {
   db.prepare("INSERT INTO account_notifications(event_key,owner_id,kind,title,body,url,created_at) VALUES(?,?,'prize',?,?,?,?)").run(key,id,title,body,url,now);
  }
 
  function settings() {
-  const row=db.prepare('SELECT enabled,hours,rewards FROM secret_case_settings WHERE id=1').get();
+  const row=db.prepare('SELECT enabled,hours,rewards,description FROM secret_case_settings WHERE id=1').get();
   const nextAt=db.prepare('SELECT next_at FROM secret_case_schedule WHERE id=1').get().next_at;
   return {...row,...unpack(row.rewards),nextAt};
  }
 
  function save(form, now=Date.now()) {
   const hours=Number(form.get('hours'));
+  const description=String(form.get('description')??'').trim();
+  if(description.length>500)throw Object.assign(Error('Описание должно быть не длиннее 500 символов.'),{status:400});
   const unit=form.get('price_unit');
   const cost=unit==='free'?0:Number(form.get('price_amount'));
   const pool=[...new Set(form.getAll('rewards'))].map(id=>({id,weight:Number(form.get('weight_'+id))}));
@@ -63,7 +68,7 @@ export function createSecretCases(db, transaction, start = Date.now(), enabled =
   const items=pool.map(({id,weight})=>({id,weight:weight/total*100}));
   transaction(()=>{
    const before=settings();
-   db.prepare('UPDATE secret_case_settings SET enabled=?,hours=?,rewards=? WHERE id=1').run(Number(form.has('enabled')),hours,JSON.stringify({cost,items}));
+   db.prepare('UPDATE secret_case_settings SET enabled=?,hours=?,rewards=?,description=? WHERE id=1').run(Number(form.has('enabled')),hours,JSON.stringify({cost,items}),form.has('description')?description:before.description);
    if(hours!==before.hours)db.prepare('UPDATE secret_case_schedule SET next_at=? WHERE id=1').run(now+hours*hour);
   });
  }

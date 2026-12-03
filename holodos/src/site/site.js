@@ -95,7 +95,12 @@ function applyCaseCatalog(catalog){for(const c of catalog){const card=document.q
 const secretCaseOpen=document.getElementById('secret-case-open');
 const secretCaseResult=document.getElementById('secret-case-result');
 async function refreshSecretCase(){
- const {award}=await api('/api/cases/secret');
+ const {award,description}=await api('/api/cases/secret');
+ const paragraph=document.getElementById('secret-case-description');
+ if(typeof description==='string'){
+  paragraph.textContent=description;
+  paragraph.hidden=!description;
+ }
  secretCaseOpen.dataset.awardId=award?.id||'';
  secretCaseOpen.hidden=!award;
  secretCaseOpen.textContent=award?.cost?'Открыть за '+fmt(award.cost)+' W':'Открыть';
