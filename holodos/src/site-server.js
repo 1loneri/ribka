@@ -32,7 +32,7 @@ import {createHash,randomBytes,createHmac,timingSafeEqual} from 'node:crypto';
 export function createSite({db,publicUrl,app,tokenRequest,validate,player,transaction,draw,cans,duelChallenge,duelRespond,say,channel,duelsEnabled,states,secret,channelConnections={helix:async()=>{throw Object.assign(Error('Подключи Twitch от владельца канала.'),{status:409})}},streamStatus={get:async()=>({live:false,known:false,checked_at:0})}}){
  const uploads=createCustomAssets(db,transaction);
  const cases=createCaseCatalog(db,transaction);
- const controls=createFeatureControl(db,transaction,()=>[['shop:vp','Магазин VP'],['shop:vip','Магазин VIP'],['sync:points','Twitch · баллы и выдача кейсов'],['sync:vip','Twitch · VIP-кейсы'],['sync:subscriber','Twitch · кейсы за подписку'],...cases.list().map(c=>['case:'+c.id,'Кейс · '+c.title]),...Object.entries(caseRewardOptions).map(([id,r])=>['reward:'+id,'Награда · '+r.label])]);
+ const controls=createFeatureControl(db,transaction,()=>[['case:permafrost','Кейс · Вечная мерзлота'],['shop:vp','Магазин VP'],['shop:vip','Магазин VIP'],['sync:points','Twitch · баллы и выдача кейсов'],['sync:vip','Twitch · VIP-кейсы'],['sync:subscriber','Twitch · кейсы за подписку'],...cases.list().map(c=>['case:'+c.id,'Кейс · '+c.title]),...Object.entries(caseRewardOptions).map(([id,r])=>['reward:'+id,'Награда · '+r.label])]);
  const leaderboard=createLeaderboard(db);
  const support=createSupport(db,transaction);
  db.exec(`CREATE TABLE IF NOT EXISTS logo_egg_clicks(player_id TEXT PRIMARY KEY, clicks INTEGER NOT NULL);
@@ -122,7 +122,7 @@ export function createSite({db,publicUrl,app,tokenRequest,validate,player,transa
  const adminWallet=createAdminWallet(db,transaction);
  freezeEarlyTesters(db);
  const notifications=createNotifications(db,isAdminSession);
- const secretCases=createSecretCases(db,transaction);
+ const secretCases=createSecretCases(db,transaction,Date.now(),controls.enabled);
  const debts=createDebts({db,transaction,lookup:adminWallet.lookup});
  const tickets=createCaseTickets(db,transaction);
  const twitchRewards=createTwitchRewards({db,transaction,connections:channelConnections,tickets,controls});
@@ -317,7 +317,7 @@ export function createSite({db,publicUrl,app,tokenRequest,validate,player,transa
     if(path==='/api/shop/vip'){json(res,200,vipShop.settings());return true;}
     if(path==='/api/chat-leaderboard'){json(res,200,chatLeaderboard(url.searchParams.get('page')));return true;}
     if(path==='/api/leaderboard'){json(res,200,leaderboard(url.searchParams.get('page')));return true;}
-    if(path==='/api/cases/secret'){const session=getSession(req);json(res,200,{award:session?secretCases.status(session.player_id):null});return true;}
+    if(path==='/api/cases/secret'){const session=getSession(req);json(res,200,{award:session&&controls.enabled('case:permafrost')?secretCases.status(session.player_id):null});return true;}
     if(path==='/api/cases'){json(res,200,{cases:publicCases(),previewOnly:false,activeCaseIds:['chat','coins','donation','twitch','vip','subscriber']});return true;}
     if(path==='/api/reviews'){const session=getSession(req);json(res,200,{reviews:reviews.list(),eligibleOrders:reviews.eligible(session)});return true;}
     if(path==='/api/frames'){json(res,200,{frames:frames.publicFrames((url.searchParams.get('logins')||'').toLowerCase().split(',')),cosmetics:cosmetics.publicLooks((url.searchParams.get('logins')||'').toLowerCase().split(','))});return true;}

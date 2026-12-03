@@ -2364,7 +2364,7 @@ body[data-site-theme="gta6"] #profile-content :is(.stat span,.profile-muted,.mut
  #spin-button {width:100%; min-width:0; white-space:normal; overflow-wrap:anywhere}
 }
 
-.equipped-avatar[data-equipped-frame="signal-ring"]::after{inset:-24%;background-image:url('/assets/frame-signal-ring.webp')}
+.equipped-avatar[data-equipped-frame="signal-ring"]::after{inset:-38%;background-image:url('/assets/frame-signal-ring.webp')}
 .equipped-avatar[data-equipped-frame="mercury-ring"]::after{inset:-24%;background-image:url('/assets/frame-mercury-ring.webp')}
 .equipped-avatar[data-equipped-frame="hud-ring"]::after{inset:-34%;background-image:url('/assets/frame-hud-ring.webp')}
 @media(prefers-reduced-motion:no-preference){
@@ -2374,3 +2374,5 @@ body[data-site-theme="gta6"] #profile-content :is(.stat span,.profile-muted,.mut
 @keyframes mercury-ring-turn{to{transform:rotate(1turn)}}
 
 #secret-case-card[hidden],#secret-case-open[hidden]{display:none}
+
+.equipped-avatar[data-equipped-frame="signal-ring"]::after{filter:drop-shadow(0 0 1px #8acbff);z-index:4}
