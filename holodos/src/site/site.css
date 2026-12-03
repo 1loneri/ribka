@@ -2376,3 +2376,17 @@ body[data-site-theme="gta6"] #profile-content :is(.stat span,.profile-muted,.mut
 #secret-case-card[hidden],#secret-case-open[hidden]{display:none}
 
 .equipped-avatar[data-equipped-frame="signal-ring"]::after{filter:drop-shadow(0 0 1px #8acbff);z-index:4}
+
+.equipped-avatar[data-equipped-frame="new-year-deer"]::after{inset:-15%;background-image:url('/assets/frame-new-year-deer.png')}
+.equipped-avatar[data-equipped-frame="new-year-frost"]::after{inset:-15%;background-image:url('/assets/frame-new-year-frost.png')}
+.equipped-avatar[data-equipped-frame="new-year-maiden"]::after{inset:-15%;background-image:url('/assets/frame-new-year-maiden.png')}
+.equipped-avatar[data-equipped-frame="new-year-snowman"]::after{inset:-15%;background-image:url('/assets/frame-new-year-snowman.png')}
+.case-artwork.new-year-case-art{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));place-items:center;gap:4px;padding:8px;background:radial-gradient(ellipse at center,#16455d,#101922)}
+.case-artwork.new-year-case-art img{width:90px;height:90px;max-width:100%;object-fit:contain;position:static}
+#new-year-case-open[hidden]{display:none}
+
+.equipped-avatar[data-equipped-frame="new-year-garland"]::after{inset:-15%;background-image:url('/assets/frame-new-year-garland.png')}
+.equipped-avatar[data-equipped-frame^="new-year-"]::after,.new-year-case-art img{filter:drop-shadow(0 0 2px #81d6ffb0) drop-shadow(0 0 5px #69acff55)}
+@media(prefers-reduced-motion:no-preference){.equipped-avatar[data-equipped-frame="new-year-garland"]::after{animation:new-year-glow 4s ease-in-out infinite alternate}}
+@keyframes new-year-glow {to{filter:drop-shadow(0 0 3px #ffd78ac9) drop-shadow(0 0 6px #f4af5d80)}}
+.case-artwork.new-year-case-art{grid-template-columns:repeat(3,minmax(0,1fr));align-content:center}

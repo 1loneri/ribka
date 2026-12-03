@@ -118,7 +118,26 @@ secretCaseOpen.addEventListener('click',async()=>{
  }catch(error){notice(error.message);}
  finally{secretCaseOpen.disabled=false;}
 });
-async function refreshCases(){refreshSecretCase().catch(error=>console.warn('Секретный кейс:',error.message));try{const r=await api('/api/cases');if(Array.isArray(r.cases))applyCaseCatalog(r.cases);}catch(error){console.warn('Не удалось обновить каталог кейсов:',error.message);}}
+const newYearOpen=document.getElementById('new-year-case-open');
+const newYearResult=document.getElementById('new-year-case-result');
+async function refreshNewYearCase(){
+ const {award}=await api('/api/cases/new-year');
+ newYearOpen.hidden=!award?.available;
+ if(award?.label)newYearResult.textContent='Твоя рамка: «'+award.label+'». Выбрать её можно в профиле.';
+ else newYearResult.textContent=award?.available?'Твой кейс готов к открытию.':'Выдача 1 января 2027 года по МСК.';
+}
+newYearOpen.addEventListener('click',async()=>{
+ if(newYearOpen.disabled)return;
+ newYearOpen.disabled=true;
+ try{
+  const result=await supportPost('/api/cases/new-year/open',{});
+  newYearResult.textContent='Выпала рамка «'+result.label+'». Выбрать её можно в профиле.';
+  newYearOpen.hidden=true;
+  await refreshMe({background:true});
+ }catch(error){notice(error.message);}
+ finally{newYearOpen.disabled=false;}
+});
+async function refreshCases(){refreshNewYearCase().catch(error=>console.warn('Новогодний кейс:',error.message));refreshSecretCase().catch(error=>console.warn('Секретный кейс:',error.message));try{const r=await api('/api/cases');if(Array.isArray(r.cases))applyCaseCatalog(r.cases);}catch(error){console.warn('Не удалось обновить каталог кейсов:',error.message);}}
 
 function pendingCaseKey(type='chat'){return 'war1ouss-'+type+'-case-request:'+state.me?.player?.id;}
 function pendingCaseRequest(type='chat'){try{return sessionStorage.getItem(pendingCaseKey(type))||'';}catch{return '';}}
@@ -595,7 +614,7 @@ document.addEventListener('click',e=>{if(e.target.closest('[data-notification-te
 
 for(const event of ['contextmenu','dragstart'])document.addEventListener(event,e=>{if(e.target.closest('.frame-preview'))e.preventDefault();});
 
-function applyAvatarFrame(node,id){if(!node)return;node.classList.add('equipped-avatar');node.dataset.equippedFrame=['ultra','original','mango','thorn','assault','ears','jett','clove','shy','fish','cats','hat','angel','sims-green','sims-red','signal-ring','mercury-ring','hud-ring'].includes(id)?id:'';}
+function applyAvatarFrame(node,id){if(!node)return;node.classList.add('equipped-avatar');node.dataset.equippedFrame=['ultra','original','mango','thorn','assault','ears','jett','clove','shy','fish','cats','hat','angel','sims-green','sims-red','signal-ring','mercury-ring','hud-ring','new-year-deer','new-year-frost','new-year-maiden','new-year-snowman','new-year-garland'].includes(id)?id:'';}
 function frameArt(id){return '/assets/frame-'+id+(["signal-ring","mercury-ring","hud-ring"].includes(id)?'.webp':'.png');}
 function frameInventoryHtml(data,cosmetics){const owned=data?.owned||[];const frames=(owned.length?'<div class="owned-frame-list"><button class="button button-ghost" data-equip-frame="" aria-pressed="'+(!data.active)+'">Без рамки</button>'+owned.map(id=>'<button class="button button-ghost owned-frame" data-equip-frame="'+esc(id)+'" aria-pressed="'+(data.active===id)+'"><img src="'+frameArt(id)+'" alt="" width="48" height="48">'+esc(data.catalog[id])+(data.active===id?' · Надета':'')+'<small class="frame-rarity">'+esc(data.rarity?.[id]?.label||'')+'</small>'+'</button>').join('')+'</div>':'<p class="muted">Здесь появятся полученные рамки.</p>');const ids=['frames','title','name_color','theme','profile','highlight','effect','cans'];const active=ids.includes(localStorageSafeRead('war1ouss-cosmetic-tab'))?localStorageSafeRead('war1ouss-cosmetic-tab'):'frames';return '<section class="profile-frames"><h3>Моя косметика</h3><div class="cosmetic-tabs" role="tablist" aria-label="Моя косметика">'+[['frames','Рамки'],['title','Титулы'],['name_color','Ник'],['theme','Темы'],['profile','Профиль'],['highlight','Выделение'],['effect','Эффекты'],['cans','Банки']].map(([id,label])=>'<button type="button" role="tab" id="cosmetic-tab-'+id+'" aria-controls="cosmetic-panel-'+id+'" aria-selected="'+(active===id)+'" tabindex="'+(active===id?'0':'-1')+'" data-cosmetic-tab="'+id+'">'+label+'</button>').join('')+'</div><div role="tabpanel" id="cosmetic-panel-frames" aria-labelledby="cosmetic-tab-frames" tabindex="0" '+(active==='frames'?'':'hidden')+'>'+frames+'</div>'+cosmeticInventoryHtml(cosmetics,active)+'</section>';}
 

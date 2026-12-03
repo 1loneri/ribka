@@ -19,6 +19,7 @@ import {createChatCases} from './chat-cases.js';
 import {shouldCountChatMessage} from './chat-statistics.js';
 import {createCaseCatalog} from './case-catalog.js';
 import {createCosmetics,cosmeticCatalog} from './cosmetics.js';
+import {createNewYearCase} from './new-year-case.js';
 import {createSecretCases} from './secret-cases.js';
 import {createFrames} from './frames.js';
 import {createReviews} from './reviews.js';
@@ -46,6 +47,11 @@ export function createSite({db,publicUrl,app,tokenRequest,validate,player,transa
  const siteKey=createHash('sha256').update('war1ouss-web:'+secret).digest();
  const sitePages=new Set(['/','/casino','/cases','/duels','/top','/chat','/shop','/profile','/help','/requests','/widget','/giveaways','/giveaways/manage']);
  const assetFiles={
+  '/assets/frame-new-year-garland.png':{file:new URL('./site/frame-new-year-garland.png',import.meta.url),type:'image/png'},
+  '/assets/frame-new-year-deer.png':{file:new URL('./site/frame-new-year-deer.png',import.meta.url),type:'image/png'},
+  '/assets/frame-new-year-frost.png':{file:new URL('./site/frame-new-year-frost.png',import.meta.url),type:'image/png'},
+  '/assets/frame-new-year-maiden.png':{file:new URL('./site/frame-new-year-maiden.png',import.meta.url),type:'image/png'},
+  '/assets/frame-new-year-snowman.png':{file:new URL('./site/frame-new-year-snowman.png',import.meta.url),type:'image/png'},
   '/assets/case-permafrost.webp':{file:new URL('./site/case-permafrost.webp',import.meta.url),type:'image/webp'},
   '/assets/frame-signal-ring.webp':{file:new URL('./site/frame-signal-ring.webp',import.meta.url),type:'image/webp'},
   '/assets/frame-mercury-ring.webp':{file:new URL('./site/frame-mercury-ring.webp',import.meta.url),type:'image/webp'},
@@ -122,6 +128,7 @@ export function createSite({db,publicUrl,app,tokenRequest,validate,player,transa
  const adminWallet=createAdminWallet(db,transaction);
  freezeEarlyTesters(db);
  const notifications=createNotifications(db,isAdminSession);
+ const newYearCase=createNewYearCase(db,transaction);
  const secretCases=createSecretCases(db,transaction,Date.now(),controls.enabled);
  const debts=createDebts({db,transaction,lookup:adminWallet.lookup});
  const tickets=createCaseTickets(db,transaction);
@@ -317,6 +324,7 @@ export function createSite({db,publicUrl,app,tokenRequest,validate,player,transa
     if(path==='/api/shop/vip'){json(res,200,vipShop.settings());return true;}
     if(path==='/api/chat-leaderboard'){json(res,200,chatLeaderboard(url.searchParams.get('page')));return true;}
     if(path==='/api/leaderboard'){json(res,200,leaderboard(url.searchParams.get('page')));return true;}
+    if(path==='/api/cases/new-year'){const session=getSession(req);json(res,200,{award:session?newYearCase.status(session.player_id):null});return true;}
     if(path==='/api/cases/secret'){const session=getSession(req);json(res,200,{description:secretCases.settings().description,award:session&&controls.enabled('case:permafrost')?secretCases.status(session.player_id):null});return true;}
     if(path==='/api/cases'){json(res,200,{cases:publicCases(),previewOnly:false,activeCaseIds:['chat','coins','donation','twitch','vip','subscriber']});return true;}
     if(path==='/api/reviews'){const session=getSession(req);json(res,200,{reviews:reviews.list(),eligibleOrders:reviews.eligible(session)});return true;}
@@ -396,6 +404,7 @@ export function createSite({db,publicUrl,app,tokenRequest,validate,player,transa
     if(path==='/api/shop/vip'){controls.requireEnabled('shop:vip');const rid=actionId(data);if(!Number.isSafeInteger(data.expectedPrice)||data.expectedPrice<1)throw Error('Неверная цена VIP');json(res,200,vipShop.buy(session,rid,data.expectedPrice));return true;}
     if(path==='/api/cases/donation/open'){const rid=actionId(data),status=await streamStatus.get();json(res,200,chatCases.openDonation(session,rid,isAdminSession(session)||status.live===true));return true;}
     if(path==='/api/cases/coins/open'){if(!Number.isSafeInteger(data.expectedCost)||data.expectedCost<=0)throw Error('Неверная цена');const rid=actionId(data),status=await streamStatus.get();json(res,200,chatCases.openCoins(session,rid,isAdminSession(session)||status.live===true,data.expectedCost));return true;}
+    if(path==='/api/cases/new-year/open'){json(res,200,newYearCase.open(session.player_id));return true;}
     if(path==='/api/cases/secret/open'){
      if(!Number.isSafeInteger(data.awardId)||data.awardId<1){json(res,400,{error:'Неверный номер кейса.'});return true;}
      json(res,200,secretCases.open(session.player_id,data.awardId));return true;
@@ -475,5 +484,5 @@ export function createSite({db,publicUrl,app,tokenRequest,validate,player,transa
   }
   return false;
  }
- return {secretCases,handle,oauthCallback,recordSpin,trackChat,isAdminRequest,cases,chatCases,adminWallet,debts,vipShop,manualVp,vpShop,caseManagement,uploads,controls,twitchRewards,support,reviews,duelVisuals,giveaways,extensionAuth,frames,cosmetics,cosmeticNames,isAdminIdentity:isAdminSession,adminIdentity:req=>{const s=getSession(req);return s&&isAdminSession(s)?s:{player_id:'admin-panel',login:'Администратор'};}};
+ return {newYearCase,secretCases,handle,oauthCallback,recordSpin,trackChat,isAdminRequest,cases,chatCases,adminWallet,debts,vipShop,manualVp,vpShop,caseManagement,uploads,controls,twitchRewards,support,reviews,duelVisuals,giveaways,extensionAuth,frames,cosmetics,cosmeticNames,isAdminIdentity:isAdminSession,adminIdentity:req=>{const s=getSession(req);return s&&isAdminSession(s)?s:{player_id:'admin-panel',login:'Администратор'};}};
 }
