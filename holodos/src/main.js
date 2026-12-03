@@ -469,6 +469,16 @@ const server=http.createServer(async(req,res)=>{
   if(url.pathname==='/case-prize-fulfill'){
    try{const f=await formData(req);if(!validCsrf(f,'case-prizes')){html(403,'Форма устарела. Обнови страницу.');return;}site.chatCases.fulfill(f.get('claim_id'),site.adminIdentity(req).player_id);res.writeHead(303,{Location:f.get('return_section')==='vp'?'/admin/vp#case-vp-prizes':'/admin/cases#case-prizes','Cache-Control':'no-store'});res.end();}catch(e){html(e.status||400,'<h2>Приз не отмечен</h2><p>'+escape(e.status?e.message:'Повтори попытку.')+'</p>');}return;
   }
+  if(['/admin/secret-case-save','/admin/secret-case-grant'].includes(url.pathname)){
+   try{
+    const form=await formData(req);
+    if(!validCsrf(form,'secret-case')){html(403,'Форма устарела. Обнови страницу.');return;}
+    if(url.pathname.endsWith('-save'))site.secretCases.save(form);
+    else site.secretCases.grant(form.get('login'));
+    redirect('/admin/cases#secret-case');
+   }catch(e){html(e.status||400,'<h2>Изменение не выполнено</h2><p>'+escape(e.status?e.message:'Попробуй ещё раз.')+'</p><a href="/admin/cases#secret-case">Вернуться к кейсу</a>');}
+   return;
+  }
   if(url.pathname==='/case-save'){
    try{const form=await formData(req);if(!validCsrf(form,'case-settings')){html(403,'Форма устарела. Обнови страницу.');return;}site.cases.save(form,site.adminIdentity(req).player_id);res.writeHead(303,{Location:'/admin/cases#cases-editor','Cache-Control':'no-store'});res.end();}catch(e){html(e.status||400,'<h2>Кейс не сохранён</h2><p>'+escape(e.status?e.message:'Не удалось сохранить настройки. Повтори попытку.')+'</p><a href="/admin/cases#cases-editor">Вернуться к редактору</a>');}return;
   }
@@ -563,6 +573,11 @@ const server=http.createServer(async(req,res)=>{
 
  content+=site.debts.render(escape,csrf('debts'),randomBytes(16).toString('hex'),url.searchParams.get('debt_login')||'');
  content+=site.adminWallet.render(escape,csrf('wallet-change'),randomBytes(16).toString('hex'),url.searchParams.get('wallet_login')||'');
+ const secret=site.secretCases.settings();
+ const secretToken=escape(csrf('secret-case'));
+ const secretFrameOptions=site.secretCases.choices.map(id=>'<label><input type="checkbox" name="rewards" value="'+escape(id)+'" '+(secret.rewards.includes(id)?'checked':'')+'> '+escape(site.frames.catalog[id])+'</label>').join('');
+ const secretHistory=site.secretCases.history().map(row=>'<li>@'+escape(row.login)+' · '+escape(new Date(row.awarded_at).toLocaleString('ru-RU',{timeZone:'Europe/Tallinn'}))+' · '+escape(row.frame_id?site.frames.catalog[row.frame_id]:'Не открыт')+'</li>').join('');
+ content+='<section class="admin-panel" id="secret-case"><h2>Вечная мерзлота</h2><p class="admin-note">'+(secret.enabled?'Следующая автоматическая выдача не раньше '+escape(new Date(secret.nextAt).toLocaleString('ru-RU',{timeZone:'Europe/Tallinn'}))+' (Таллин).':'Автовыдача на паузе.')+'</p><form method="post" action="/admin/secret-case-save"><input type="hidden" name="csrf" value="'+secretToken+'"><label><input type="checkbox" name="enabled" '+(secret.enabled?'checked':'')+'> Автоматическая выдача</label><label>Интервал в часах<input type="number" name="hours" min="1" max="8760" value="'+secret.hours+'" required></label><fieldset><legend>Рамки в кейсе</legend>'+secretFrameOptions+'</fieldset><button type="submit">Сохранить настройки</button></form><form method="post" action="/admin/secret-case-grant"><input type="hidden" name="csrf" value="'+secretToken+'"><label>Twitch-ник<input name="login" required maxlength="26" placeholder="@игрок"></label><button type="submit">Выдать кейс</button></form><h3>Последние выдачи</h3>'+(secretHistory?'<ul>'+secretHistory+'</ul>':'<p class="admin-note">Выдач пока нет.</p>')+'</section>';
  content+=renderCaseEditor(site.cases,csrf('case-settings'),escape);
  content+='<section class="admin-panel" id="player-shortcut"><h2>Удобная выдача и списание</h2><p>Баланс, кейсы, VP и аксессуары — в одной карточке.</p><a href="/admin/players">Найти игрока и открыть инвентарь ↗</a></section>';
  content+=site.caseManagement.renderAdmin(escape,csrf('case-revoke'),randomBytes(16).toString('hex'),url.searchParams.get('case_login'));
