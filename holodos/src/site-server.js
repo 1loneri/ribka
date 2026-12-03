@@ -129,8 +129,8 @@ export function createSite({db,publicUrl,app,tokenRequest,validate,player,transa
  const adminWallet=createAdminWallet(db,transaction);
  freezeEarlyTesters(db);
  const notifications=createNotifications(db,isAdminSession);
- const newYearCase=createNewYearCase(db,transaction,controls.enabled);
- const secretCases=createSecretCases(db,transaction,Date.now(),controls.enabled);
+ const newYearCase=createNewYearCase(db,transaction,controls.enabled,(...args)=>chatCases.awardEvent(...args),cases.rewardOptions);
+ const secretCases=createSecretCases(db,transaction,Date.now(),controls.enabled,(...args)=>chatCases.awardEvent(...args),cases.rewardOptions);
  const debts=createDebts({db,transaction,lookup:adminWallet.lookup});
  const tickets=createCaseTickets(db,transaction);
  const twitchRewards=createTwitchRewards({db,transaction,connections:channelConnections,tickets,controls});

@@ -54,6 +54,36 @@ export function createChatCases({db,transaction,cases,player,random=randomInt,vi
   db.prepare("INSERT INTO account_notifications(event_key,owner_id,kind,title,body,url,created_at) VALUES(?,?,'prize','Награда из кейса',?,'/profile',?)").run('case:'+openingId,session.player_id,reward.label+(reward.guaranteedW?' + '+reward.guaranteedW.toLocaleString('ru-RU')+' W':'')+(claim?' — заявка создана, ожидает ручной выдачи администрацией.':' — начислено.'),now);
   return {ok:true,openingId,reward};
  });}
+ function awardEvent(playerId,rewardId,caseId,requestId,now=Date.now()){
+  const previous=db.prepare('SELECT reward_json FROM case_openings WHERE request_id=? AND player_id=?').get(requestId,playerId);
+  if(previous)return JSON.parse(previous.reward_json);
+  if(/^w-[1-9][0-9]{0,7}$/.test(rewardId)&&Number(rewardId.slice(2))<=10000000)caseRewardOptions[rewardId]={label:Number(rewardId.slice(2)).toLocaleString('ru-RU')+' W',symbol:'w',kind:'W-монеты'};
+  const p=db.prepare('SELECT login FROM players WHERE id=?').get(playerId);
+  if(!p||!caseRewardOptions[rewardId])fail('Награда недоступна.',409);
+  const session={player_id:playerId,login:p.login};
+  let reward={...caseRewardOptions[rewardId],id:rewardId},gain=0,claim=false;
+  if(reward.id==='vip-month'){
+   const badges=JSON.parse(db.prepare('SELECT badges_json FROM chat_stats WHERE player_id=?').get(session.player_id)?.badges_json||'{}');
+   const priorVip=db.prepare("SELECT 1 FROM case_prize_claims WHERE player_id=? AND reward_id='vip-month' AND (status='pending' OR fulfilled_at>?)").get(session.player_id,now-30*86400000);
+   if(badges.vip||badges.broadcaster||priorVip||vipStatus(session.player_id)?.active||vipStatus(session.player_id)?.pending)reward={...caseRewardOptions['w-3000'],id:'w-3000',originalId:'vip-month',note:'VIP уже активен или ожидает выдачи: замена на 3 000 W.'};
+  }
+  if(reward.id.startsWith('w-'))gain=Number(reward.id.slice(2));
+  else if(reward.id==='case-donation'){db.prepare('INSERT INTO case_purchase_inventory VALUES(?,1) ON CONFLICT(player_id) DO UPDATE SET available=available+1').run(session.player_id);reward.note='Одно открытие покупного кейса добавлено на аккаунт.';}
+  else if(['vp','vip','physical'].includes(reward.symbol))claim=true;
+  else {
+   let changes=0;const actor=caseId+'-case';
+   if(reward.frame)changes=db.prepare('INSERT OR IGNORE INTO frame_inventory VALUES(?,?,?,?)').run(session.player_id,reward.frame,actor,now).changes;
+   else if(reward.can)changes=db.prepare('INSERT OR IGNORE INTO duel_can_inventory VALUES(?,?,?,?)').run(session.player_id,reward.can,actor,now).changes;
+   else {const kind=reward.id.startsWith('name_color-')?'name_color':reward.id.split('-')[0],item=reward.id.slice(kind.length+1);changes=db.prepare('INSERT OR IGNORE INTO cosmetic_inventory VALUES(?,?,?,?,?)').run(session.player_id,kind,item,actor,now).changes;}
+   if(!changes){gain=1000;reward={...caseRewardOptions['w-1000'],id:'w-1000',originalId:reward.id,note:'Повторная косметика: компенсация 1 000 W.'};}
+  }
+
+  if(gain)db.prepare('UPDATE players SET balance=balance+? WHERE id=?').run(gain,playerId);
+  reward.delivery=claim?'manual':'credited';
+  const opening=db.prepare('INSERT INTO case_openings(request_id,player_id,login,case_id,cost,revision,reward_json,created_at) VALUES(?,?,?,?,0,0,?,?)').run(requestId,playerId,p.login,caseId,JSON.stringify(reward),now);
+  if(claim)db.prepare('INSERT INTO case_prize_claims(opening_id,player_id,login,reward_id,label,created_at) VALUES(?,?,?,?,?,?)').run(Number(opening.lastInsertRowid),playerId,p.login,reward.id,reward.label,now);
+  return reward;
+ }
  function fulfill(id,actor){if(!Number.isSafeInteger(Number(id))||Number(id)<=0)fail('Неверная заявка.');return transaction(()=>{const row=db.prepare('SELECT * FROM case_prize_claims WHERE id=?').get(Number(id));if(!row)fail('Заявка не найдена.',404);if(row.status==='fulfilled')return {ok:true};if(row.status!=='pending')fail('Выдача этого приза уже отменена.',409);const now=Date.now();db.prepare("UPDATE case_prize_claims SET status='fulfilled',fulfilled_at=?,fulfilled_by=? WHERE id=? AND status='pending'").run(now,String(actor),row.id);db.prepare("INSERT OR IGNORE INTO account_notifications(event_key,owner_id,kind,title,body,url,created_at) VALUES(?,?,'prize','Приз выдан',?,'/profile',?)").run('case-fulfilled:'+row.id,row.player_id,'Администратор отметил выдачу: '+row.label,now);return {ok:true};});}
  function cancel(id,actor){if(!Number.isSafeInteger(Number(id))||Number(id)<=0)fail('Неверная заявка.');return transaction(()=>{const row=db.prepare('SELECT * FROM case_prize_claims WHERE id=?').get(Number(id));if(!row)fail('Заявка не найдена.',404);if(row.status==='cancelled')return {ok:true};if(row.status!=='pending')fail('Уже выданный приз нельзя отменить этой кнопкой.',409);const now=Date.now();db.prepare("UPDATE case_prize_claims SET status='cancelled',cancelled_at=?,cancelled_by=? WHERE id=? AND status='pending'").run(now,String(actor),row.id);db.prepare("INSERT OR IGNORE INTO account_notifications(event_key,owner_id,kind,title,body,url,created_at) VALUES(?,?,'prize','Выдача отменена',?,'/profile',?)").run('case-cancelled:'+row.id,row.player_id,'Администратор отменил выдачу: '+row.label,now);return {ok:true};});}
  function renderAdmin(escape,csrf,filter='all'){
@@ -63,5 +93,5 @@ export function createChatCases({db,transaction,cases,player,random=randomInt,vi
   return '<section class="admin-panel" id="'+id+'"><h2>'+(filter==='vp'?'VP из кейсов':'Призы из кейсов')+'</h2><p class="admin-note">Отмечай выдачу только после передачи приза. Ожидающую выдачу можно отменить; игрок увидит этот статус в профиле. W и косметика начисляются автоматически.</p>'+(filter==='other'?'<p><a href="/admin/vp#case-vp-prizes">Выдачи VP из кейсов →</a></p>':'')+(!rows.length?'<p>Нет призов, ожидающих выдачи.</p>':rows.map(r=>'<article class="admin-order"><b>№'+r.id+' · @'+escape(r.login)+' · '+escape(r.label)+'</b><div class="admin-actions">'+form(r,'fulfill','Приз выдан')+form(r,'cancel','Отменить выдачу',true)+'</div></article>').join(''))+(history.length?'<details class="admin-claim-history"><summary>История выдач</summary>'+history.map(r=>'<div class="admin-row"><span>№'+r.id+' · @'+escape(r.login)+' · '+escape(r.label)+'</span><b>'+(r.status==='cancelled'?'Выдача отменена':'Выдано')+'</b></div>').join('')+'</details>':'')+'</section>';
  }
 
- return {progress,coinStatus,purchases,history,open,openDonation:(session,requestId,allowed)=>open(session,requestId,allowed,'donation'),openCoins:(session,requestId,allowed,expectedCost)=>open(session,requestId,allowed,'coins',expectedCost),fulfill,cancel,renderAdmin};
+ return {awardEvent,progress,coinStatus,purchases,history,open,openDonation:(session,requestId,allowed)=>open(session,requestId,allowed,'donation'),openCoins:(session,requestId,allowed,expectedCost)=>open(session,requestId,allowed,'coins',expectedCost),fulfill,cancel,renderAdmin};
 }

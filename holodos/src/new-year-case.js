@@ -5,11 +5,12 @@ const start=Date.parse('2027-01-01T00:00:00+03:00');
 const end=start+24*60*60*1000;
 const frames=["new-year-deer","new-year-frost","new-year-maiden","new-year-snowman","new-year-garland"];
 
-export function createNewYearCase(db,transaction,enabled=()=>true){
+export function createNewYearCase(db,transaction,enabled=()=>true,awardEvent,rewardOptions={}){
  db.exec('CREATE TABLE IF NOT EXISTS new_year_case_2027(player_id TEXT PRIMARY KEY NOT NULL,awarded_at INTEGER NOT NULL,frame_id TEXT)');
 
  db.exec('CREATE TABLE IF NOT EXISTS new_year_settings(id INTEGER PRIMARY KEY CHECK(id=1),config TEXT NOT NULL)');
  db.prepare('INSERT OR IGNORE INTO new_year_settings VALUES(1,?)').run(JSON.stringify({title:'Новогодний кейс',description:'Внутри одна из пяти праздничных рамок.',art:'/assets/case-new-year.webp',cost:0,start,end,rewards:frames.map(id=>({id,weight:20}))}));
+ function rewardId(id){return frameCatalog[id]?'frame-'+id:id;}
  function settings(){return JSON.parse(db.prepare('SELECT config FROM new_year_settings WHERE id=1').get().config);}
  function save(form){
   const title=String(form.get('title')||'').trim(),description=String(form.get('description')||'').trim(),art=String(form.get('art')||'').trim();
@@ -18,7 +19,7 @@ export function createNewYearCase(db,transaction,enabled=()=>true){
   const rewards=form.getAll('rewards').map(id=>({id,weight:Number(form.get('weight_'+id))}));
   if(!title||title.length>100||description.length>500||!/^\/(?:assets\/[a-z0-9._-]+|api\/cosmetic-assets\/custom_[a-f0-9]{16})$/.test(art))throw Object.assign(Error('Проверь название, описание и адрес обложки.'),{status:400});
   if(!['free','w'].includes(form.get('price_unit'))||!Number.isSafeInteger(cost)||cost<0||cost>10000000||(form.get('price_unit')==='w'&&!cost)||!Number.isFinite(begins)||!Number.isFinite(ends)||ends<=begins)throw Object.assign(Error('Проверь цену и даты по МСК.'),{status:400});
-  if(!rewards.length||new Set(rewards.map(r=>r.id)).size!==rewards.length||rewards.some(r=>!frames.includes(r.id)||!Number.isFinite(r.weight)||r.weight<=0||r.weight>100))throw Object.assign(Error('Выбери новогодние рамки и положительные шансы.'),{status:400});
+  if(!rewards.length||new Set(rewards.map(r=>r.id)).size!==rewards.length||rewards.some(r=>!rewardOptions[r.id]&&!frames.includes(r.id)||!Number.isFinite(r.weight)||r.weight<=0||r.weight>100))throw Object.assign(Error('Выбери награды и положительные шансы.'),{status:400});
   const total=rewards.reduce((a,r)=>a+r.weight,0);
   db.prepare('UPDATE new_year_settings SET config=? WHERE id=1').run(JSON.stringify({title,description,art,cost,start:begins,end:ends,rewards:rewards.map(r=>({...r,weight:r.weight/total*100}))}));
  }
@@ -47,25 +48,25 @@ export function createNewYearCase(db,transaction,enabled=()=>true){
 
  function status(id){
   const row=db.prepare('SELECT frame_id FROM new_year_case_2027 WHERE player_id=?').get(id);
-  return row?{available:!row.frame_id&&enabled('case:new-year'),cost:settings().cost,label:row.frame_id?frameCatalog[row.frame_id]:null}:null;
+  return row?{available:!row.frame_id&&enabled('case:new-year'),cost:settings().cost,label:row.frame_id?(rewardOptions[rewardId(row.frame_id)]?.label||frameCatalog[row.frame_id]):null}:null;
  }
 
  function open(id,now=Date.now()){
   return transaction(()=>{
    const row=db.prepare('SELECT frame_id FROM new_year_case_2027 WHERE player_id=?').get(id);
    if(!row)throw Object.assign(Error('Новогодний кейс ещё не выдан.'),{status:404});
-   if(row.frame_id)return {frame:row.frame_id,label:frameCatalog[row.frame_id]};
+   if(row.frame_id){const result=awardEvent(id,rewardId(row.frame_id),'new-year','new-year-2027:'+id,now);return {frame:result.frame||null,label:result.label};}
    if(!enabled('case:new-year'))throw Object.assign(Error('Кейс выключен администратором.'),{status:409});
    const config=settings();
    const owned=new Set(db.prepare('SELECT frame_id FROM frame_inventory WHERE player_id=?').all(id).map(item=>item.frame_id));
-   const available=config.rewards.filter(r=>!owned.has(r.id)&&enabled('reward:frame-'+r.id));
+   const available=config.rewards.filter(r=>(!rewardOptions[rewardId(r.id)]?.frame||!owned.has(rewardOptions[rewardId(r.id)].frame))&&enabled('reward:'+rewardId(r.id)));
    if(!available.length)throw Object.assign(Error('У тебя уже есть все новогодние рамки.'),{status:409});
    if(config.cost&&!db.prepare('UPDATE players SET balance=balance-? WHERE id=? AND balance>=?').run(config.cost,id,config.cost).changes)throw Object.assign(Error('Не хватает W для открытия.'),{status:409});
    let point=randomInt(1000000000)/1000000000*available.reduce((sum,r)=>sum+r.weight,0);
    const frame=(available.find(r=>(point-=r.weight)<0)||available.at(-1)).id;
-   db.prepare('INSERT INTO frame_inventory(player_id,frame_id,granted_by,created_at) VALUES(?,?,?,?)').run(id,frame,'new-year-2027',now);
+   const result=awardEvent(id,rewardId(frame),'new-year','new-year-2027:'+id,now);
    db.prepare('UPDATE new_year_case_2027 SET frame_id=? WHERE player_id=?').run(frame,id);
-   return {frame,label:frameCatalog[frame]};
+   return {frame:result.frame||null,label:result.label};
   });
  }
 

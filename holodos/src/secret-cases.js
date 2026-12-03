@@ -14,7 +14,7 @@ function unpack(value){
  return Array.isArray(data)?{cost:0,items:data.map(id=>({id,weight:100/data.length}))}:data;
 }
 
-export function createSecretCases(db, transaction, start = Date.now(), enabled = () => true) {
+export function createSecretCases(db, transaction, start = Date.now(), enabled = () => true, awardEvent, rewardOptions = {}) {
  db.exec(`
   CREATE TABLE IF NOT EXISTS secret_case_schedule (
    id INTEGER PRIMARY KEY CHECK(id=1), next_at INTEGER NOT NULL
@@ -40,6 +40,10 @@ export function createSecretCases(db, transaction, start = Date.now(), enabled =
   db.prepare("INSERT INTO account_notifications(event_key,owner_id,kind,title,body,url,created_at) VALUES(?,?,'prize',?,?,?,?)").run(key,id,title,body,url,now);
  }
 
+ function rewardId(id){return frameCatalog[id]?'frame-'+id:id;}
+ function option(id){return rewardOptions[rewardId(id)];}
+ function title(id){return option(id)?.label||label(id);}
+ function availableReward(id,owned){return !option(id)?.frame||!owned.has(option(id).frame);}
  function settings() {
   const row=db.prepare('SELECT enabled,hours,rewards,description FROM secret_case_settings WHERE id=1').get();
   const nextAt=db.prepare('SELECT next_at FROM secret_case_schedule WHERE id=1').get().next_at;
@@ -63,7 +67,7 @@ export function createSecretCases(db, transaction, start = Date.now(), enabled =
   }
   if(!Number.isInteger(hours)||hours<1||hours>8760)throw Object.assign(Error('Укажи интервал от 1 до 8760 часов.'),{status:400});
   if(!['free','w'].includes(unit)||!Number.isSafeInteger(cost)||cost<0||cost>10000000||(unit==='w'&&!cost))throw Object.assign(Error('Выбери бесплатное открытие или положительную цену в W.'),{status:400});
-  if(!pool.length||pool.some(({id,weight})=>(!choices.includes(id)&&(!isW(id)||Number(id.slice(2))>10000000))||!Number.isFinite(weight)||weight<=0||weight>100))throw Object.assign(Error('Выбери награды и укажи для каждой шанс больше 0 и до 100%.'),{status:400});
+  if(!pool.length||pool.some(({id,weight})=>(!option(id)&&(!isW(id)||Number(id.slice(2))>10000000))||!Number.isFinite(weight)||weight<=0||weight>100))throw Object.assign(Error('Выбери награды и укажи для каждой шанс больше 0 и до 100%.'),{status:400});
   const total=pool.reduce((sum,row)=>sum+row.weight,0);
   const items=pool.map(({id,weight})=>({id,weight:weight/total*100}));
   transaction(()=>{
@@ -86,9 +90,9 @@ export function createSecretCases(db, transaction, start = Date.now(), enabled =
    if(!player)throw Object.assign(Error('Игрок не найден.'),{status:404});
    if(status(player.id))throw Object.assign(Error('У игрока уже есть неоткрытый кейс.'),{status:409});
    const config=settings();
-   const pool=config.items.filter(row=>enabled(switchKey(row.id)));
+   const pool=config.items.filter(row=>enabled('reward:'+rewardId(row.id)));
    const owned=new Set(db.prepare('SELECT frame_id FROM frame_inventory WHERE player_id=?').all(player.id).map(row=>row.frame_id));
-   if(pool.every(({id})=>!isW(id)&&owned.has(id)))throw Object.assign(Error('У игрока уже есть все рамки из кейса.'),{status:409});
+   if(pool.every(({id})=>!availableReward(id,owned)))throw Object.assign(Error('У игрока уже есть все рамки из кейса.'),{status:409});
    award(player.id,{...config,items:pool},now);
   });
  }
@@ -98,14 +102,14 @@ export function createSecretCases(db, transaction, start = Date.now(), enabled =
    const config=settings();
    if(!config.enabled||!enabled('case:permafrost')||config.nextAt>now)return;
    const pool=config.items.filter(row=>enabled(switchKey(row.id)));
-   const frames=pool.map(row=>row.id).filter(id=>!isW(id));
+   const frames=pool.map(row=>option(row.id)?.frame).filter(Boolean);
    if(!pool.length)return;
    const winner=db.prepare(`
     SELECT p.id FROM players p JOIN site_visitors v ON v.player_id=p.id
     WHERE NOT EXISTS (SELECT 1 FROM secret_case_awards a WHERE a.player_id=p.id AND a.frame_id IS NULL)
     AND (? OR (SELECT COUNT(*) FROM frame_inventory f WHERE f.player_id=p.id AND f.frame_id IN (${frames.map(()=>'?').join(',')})) < ?)
     ORDER BY random() LIMIT 1
-   `).get(Number(pool.some(row=>isW(row.id))),...frames,frames.length);
+   `).get(Number(pool.some(row=>!option(row.id)?.frame)),...frames,frames.length);
    if(!winner)return;
    award(winner.id,{...config,items:pool},now);
    db.prepare('UPDATE secret_case_schedule SET next_at=? WHERE id=1').run(now+config.hours*hour);
@@ -121,11 +125,11 @@ export function createSecretCases(db, transaction, start = Date.now(), enabled =
   return transaction(() => {
    const award = db.prepare('SELECT frame_id,reward_pool FROM secret_case_awards WHERE id=? AND player_id=?').get(awardId,id);
    if (!award) throw Object.assign(Error('Секретный кейс не найден.'),{status:404});
-   if (award.frame_id) return {label:label(award.frame_id),frame:isW(award.frame_id)?null:award.frame_id};
+   if (award.frame_id) return {label:title(award.frame_id),frame:option(award.frame_id)?.frame||null};
    if(!enabled('case:permafrost'))throw Object.assign(Error('Кейс временно выключен.'),{status:409});
    const owned = new Set(db.prepare('SELECT frame_id FROM frame_inventory WHERE player_id=?').all(id).map(row=>row.frame_id));
    const {cost,items}=unpack(award.reward_pool||rewards);
-   const available=items.filter(({id})=>(isW(id)||!owned.has(id))&&enabled(switchKey(id)));
+   const available=items.filter(({id})=>availableReward(id,owned)&&enabled('reward:'+rewardId(id)));
    if(!available.length)throw Object.assign(Error('Сейчас в кейсе нет доступных наград.'),{status:409});
    if(cost){
     const paid=db.prepare('UPDATE players SET balance=balance-? WHERE id=? AND balance>=?').run(cost,id,cost);
@@ -134,11 +138,10 @@ export function createSecretCases(db, transaction, start = Date.now(), enabled =
    const total=available.reduce((sum,row)=>sum+row.weight,0);
    let drawAt=randomInt(1000000000)/1000000000*total;
    const reward=(available.find(row=>(drawAt-=row.weight)<0)||available.at(-1)).id;
-   if(isW(reward))db.prepare('UPDATE players SET balance=balance+? WHERE id=?').run(Number(reward.slice(2)),id);
-   else db.prepare('INSERT INTO frame_inventory(player_id,frame_id,granted_by,created_at) VALUES(?,?,?,?)').run(id,reward,'secret-case',now);
+   const result=awardEvent(id,rewardId(reward),'permafrost','permafrost:'+awardId,now);
    db.prepare('UPDATE secret_case_awards SET frame_id=? WHERE id=?').run(reward,awardId);
-   notify('secret-case-reward:'+awardId,id,'Награда из «Вечной мерзлоты»','Твой приз: '+label(reward)+'.',isW(reward)?'/cases':'/profile',now);
-   return {label:label(reward),frame:isW(reward)?null:reward};
+   notify('secret-case-reward:'+awardId,id,'Награда из «Вечной мерзлоты»','Твой приз: '+result.label+'.','/profile',now);
+   return {label:result.label,frame:result.frame||null};
   });
  }
 
@@ -146,5 +149,5 @@ export function createSecretCases(db, transaction, start = Date.now(), enabled =
   return db.prepare('SELECT p.login,a.awarded_at,a.frame_id FROM secret_case_awards a JOIN players p ON p.id=a.player_id ORDER BY a.id DESC LIMIT 20').all();
  }
 
- return {draw,status,open,settings,save,grant,history,choices,wAmounts,label};
+ return {draw,status,open,settings,save,grant,history,choices,wAmounts,label:title};
 }
