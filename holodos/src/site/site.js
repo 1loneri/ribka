@@ -121,10 +121,15 @@ secretCaseOpen.addEventListener('click',async()=>{
 const newYearOpen=document.getElementById('new-year-case-open');
 const newYearResult=document.getElementById('new-year-case-result');
 async function refreshNewYearCase(){
- const {award}=await api('/api/cases/new-year');
+ const {award,config}=await api('/api/cases/new-year');
+ const card=document.getElementById('new-year-case');
+ card.querySelector('h2').textContent=config.title;
+ card.querySelector('.case-description').textContent=config.description;
+ card.querySelector('.case-artwork img').src=config.art;
+ newYearOpen.textContent=award?.cost?'Открыть за '+fmt(award.cost)+' W':'Открыть';
  newYearOpen.hidden=!award?.available;
  if(award?.label)newYearResult.textContent='Твоя рамка: «'+award.label+'». Выбрать её можно в профиле.';
- else newYearResult.textContent=award?.available?'Твой кейс готов к открытию.':'Выдача 1 января 2027 года по МСК.';
+ else newYearResult.textContent=award?.available?'Твой кейс готов к открытию.':'Выдача с '+new Date(config.start).toLocaleString('ru-RU',{timeZone:'Europe/Moscow'})+' по '+new Date(config.end).toLocaleString('ru-RU',{timeZone:'Europe/Moscow'})+' МСК.';
 }
 newYearOpen.addEventListener('click',async()=>{
  if(newYearOpen.disabled)return;
