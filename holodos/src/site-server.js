@@ -47,6 +47,7 @@ export function createSite({db,publicUrl,app,tokenRequest,validate,player,transa
  const siteKey=createHash('sha256').update('war1ouss-web:'+secret).digest();
  const sitePages=new Set(['/','/casino','/cases','/duels','/top','/chat','/shop','/profile','/help','/requests','/widget','/giveaways','/giveaways/manage']);
  const assetFiles={
+  '/assets/case-new-year.webp':{file:new URL('./site/case-new-year.webp',import.meta.url),type:'image/webp'},
   '/assets/frame-new-year-garland.png':{file:new URL('./site/frame-new-year-garland.png',import.meta.url),type:'image/png'},
   '/assets/frame-new-year-deer.png':{file:new URL('./site/frame-new-year-deer.png',import.meta.url),type:'image/png'},
   '/assets/frame-new-year-frost.png':{file:new URL('./site/frame-new-year-frost.png',import.meta.url),type:'image/png'},
