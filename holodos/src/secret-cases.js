@@ -35,6 +35,18 @@ export function createSecretCases(db, transaction, start = Date.now(), enabled =
   db.exec("ALTER TABLE secret_case_settings ADD COLUMN description TEXT NOT NULL DEFAULT 'Раз в 3 дня выпадает одному случайному игроку. Награду можно получить при открытии кейса.'");
  }
  db.prepare('INSERT OR IGNORE INTO secret_case_settings(id,enabled,hours,rewards) VALUES(1,1,72,?)').run(JSON.stringify(rewards));
+ db.exec('CREATE TABLE IF NOT EXISTS secret_case_content_updates(key TEXT PRIMARY KEY,created_at INTEGER NOT NULL)');
+ const fontMarker='rare-name-font-rewards-20261203';
+ if(!db.prepare('SELECT 1 FROM secret_case_content_updates WHERE key=?').get(fontMarker))transaction(()=>{
+  const row=db.prepare('SELECT rewards FROM secret_case_settings WHERE id=1').get(),config=unpack(row.rewards),items=config.items||[];
+  const existing=new Set(items.map(item=>item.id)),missing=Object.keys(rewardOptions).filter(id=>id.startsWith('name_font-')&&!existing.has(id));
+  if(missing.length&&items.length){
+   const added=missing.length*.1,total=items.reduce((sum,item)=>sum+item.weight,0),remaining=100-added;
+   const adjusted=items.map(item=>({...item,weight:item.weight/total*remaining}));
+   db.prepare('UPDATE secret_case_settings SET rewards=? WHERE id=1').run(JSON.stringify({...config,items:[...adjusted,...missing.map(id=>({id,weight:.1}))]}));
+  }
+  db.prepare('INSERT INTO secret_case_content_updates VALUES(?,?)').run(fontMarker,Date.now());
+ });
 
  function notify(key, id, title, body, url, now) {
   db.prepare("INSERT INTO account_notifications(event_key,owner_id,kind,title,body,url,created_at) VALUES(?,?,'prize',?,?,?,?)").run(key,id,title,body,url,now);

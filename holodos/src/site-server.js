@@ -40,7 +40,8 @@ export function createSite({db,publicUrl,app,tokenRequest,validate,player,transa
  CREATE TABLE IF NOT EXISTS logo_egg_winner(singleton INTEGER PRIMARY KEY CHECK(singleton=1), player_id TEXT NOT NULL);`);
  const reviews=createReviews(db,transaction);
  const duelVisuals=createDuelVisuals(db);
- db.exec("CREATE TABLE IF NOT EXISTS cosmetic_profiles(player_id TEXT PRIMARY KEY,frame TEXT NOT NULL DEFAULT '',title TEXT NOT NULL DEFAULT '',name_color TEXT NOT NULL DEFAULT '');");
+ db.exec("CREATE TABLE IF NOT EXISTS cosmetic_profiles(player_id TEXT PRIMARY KEY,frame TEXT NOT NULL DEFAULT '',title TEXT NOT NULL DEFAULT '',name_color TEXT NOT NULL DEFAULT '',name_font TEXT NOT NULL DEFAULT '');");
+ if(!db.prepare("PRAGMA table_info(cosmetic_profiles)").all().some(column=>column.name==="name_font"))db.exec("ALTER TABLE cosmetic_profiles ADD COLUMN name_font TEXT NOT NULL DEFAULT ''");
  const frames=createFrames(db,transaction);
  const cosmetics=createCosmetics(db,transaction);
  const cosmeticNames=createCosmeticNames(db,transaction,{...cosmeticCatalog,frame:frames.catalog,can:duelVisuals.catalog},caseRewardOptions);
@@ -340,7 +341,7 @@ export function createSite({db,publicUrl,app,tokenRequest,validate,player,transa
     if(path==='/api/me'){const session=getSession(req);json(res,200,userMe(session,session?await streamStatus.get():null));return true;}
     if(path==='/api/public'){
      const top=db.prepare('SELECT login,balance,opens FROM players ORDER BY balance DESC,login ASC LIMIT 15').all();
-     const chat=db.prepare("SELECT c.login,c.message_count,c.badges_json,COALESCE(p.frame,'') AS frame,COALESCE(p.title,'') AS title,COALESCE(p.name_color,'') AS name_color FROM chat_stats c LEFT JOIN cosmetic_profiles p ON p.player_id=c.player_id ORDER BY c.message_count DESC,c.login ASC LIMIT 15").all();
+     const chat=db.prepare("SELECT c.login,c.message_count,c.badges_json,COALESCE(p.frame,'') AS frame,COALESCE(p.title,'') AS title,COALESCE(p.name_color,'') AS name_color,COALESCE(p.name_font,'') AS name_font FROM chat_stats c LEFT JOIN cosmetic_profiles p ON p.player_id=c.player_id ORDER BY c.message_count DESC,c.login ASC LIMIT 15").all();
      const recent=spinsQuery('SELECT login,cans_json,gain,description,source,created_at FROM fridge_spins WHERE gain>0 ORDER BY id DESC LIMIT 8');
      json(res,200,{top,chat,recent});return true;
     }
