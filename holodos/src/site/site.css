@@ -2396,3 +2396,8 @@ body[data-site-theme="gta6"] #profile-content :is(.stat span,.profile-muted,.mut
 #new-year-case .case-artwork{background:radial-gradient(ellipse at 50% 70%,#df43432b,transparent 72%)}
 #new-year-case .case-artwork::after{background:radial-gradient(ellipse at 50% 75%,#fa5f5f28,transparent 70%);pointer-events:none}
 #new-year-case .case-artwork>img{filter:drop-shadow(0 4px 12px #fa585844)}
+
+/* Profile targets that respond to a primary click. */
+:is(.giveaway-member[role="button"],.case-history-row .player-line,.rank-item .player-line,.win-item .player-line,.history-item .player-line):has([data-player-avatar]),
+:is(.giveaway-member[role="button"],.case-history-row .player-line,.rank-item .player-line,.win-item .player-line,.history-item .player-line):has([data-player-avatar]) :is([data-player-avatar],b,.player-extras){cursor:pointer}
+.giveaway-member[role="button"]:focus-visible{outline:2px solid #c5e8ff;outline-offset:3px}
