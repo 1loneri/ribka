@@ -5,7 +5,7 @@ export function createGiveawayClaims({db,transaction,clock=Date.now,profileUrl})
  db.exec("UPDATE giveaway_claims SET status='waiting' WHERE status='queued'");
  for(const [name,definition] of [['prize_type',"TEXT NOT NULL DEFAULT 'vp'"],['run_number','INTEGER NOT NULL DEFAULT 1']])if(!db.prepare('PRAGMA table_info(giveaways)').all().some(c=>c.name===name))db.exec('ALTER TABLE giveaways ADD COLUMN '+name+' '+definition);
  db.exec("CREATE TABLE IF NOT EXISTS giveaway_exclusions(round_id INTEGER NOT NULL,player_id TEXT NOT NULL,PRIMARY KEY(round_id,player_id));CREATE TABLE IF NOT EXISTS giveaway_w_payouts(round_id INTEGER PRIMARY KEY,player_id TEXT NOT NULL,amount INTEGER NOT NULL,created_at INTEGER NOT NULL)");
- const unit=g=>g.prize_type==='w'?'W':'VP';
+ const unit=g=>g.prize_type==='w'?'W-коинов':'VP';
  const current=id=>db.prepare('SELECT * FROM giveaway_claims WHERE round_id=? ORDER BY attempt DESC LIMIT 1').get(id);
  const round=id=>db.prepare('SELECT * FROM giveaways WHERE id=?').get(id);
  const audit=(id,action)=>db.prepare("INSERT INTO giveaway_audit(round_id,action,actor,created_at) VALUES(?,?,'server',?)").run(id,action,clock());
