@@ -2390,3 +2390,9 @@ body[data-site-theme="gta6"] #profile-content :is(.stat span,.profile-muted,.mut
 @media(prefers-reduced-motion:no-preference){.equipped-avatar[data-equipped-frame="new-year-garland"]::after{animation:new-year-glow 4s ease-in-out infinite alternate}}
 @keyframes new-year-glow {to{filter:drop-shadow(0 0 3px #ffd78ac9) drop-shadow(0 0 6px #f4af5d80)}}
 .case-artwork.new-year-case-art{grid-template-columns:repeat(3,minmax(0,1fr));align-content:center}
+
+#new-year-case{border-color:#e9868652;box-shadow:0 0 24px #f34d4d13,inset 0 1px 0 #ffb7b712}
+#new-year-case .case-category{color:#ffd0d0;border-color:#ff9e9e70;background:#ff686819;text-shadow:0 0 7px #ff7373bb;box-shadow:0 0 13px #ff64642b}
+#new-year-case .case-artwork{background:radial-gradient(ellipse at 50% 70%,#df43432b,transparent 72%)}
+#new-year-case .case-artwork::after{background:radial-gradient(ellipse at 50% 75%,#fa5f5f28,transparent 70%);pointer-events:none}
+#new-year-case .case-artwork>img{filter:drop-shadow(0 4px 12px #fa585844)}
