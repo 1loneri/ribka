@@ -61,6 +61,7 @@ async function validate(access){const r=await fetch('https://id.twitch.tv/oauth2
 async function refresh(){const old=current();if(!old)return null;const data=await tokenRequest({grant_type:'refresh_token',refresh_token:old.refresh});const user=await validate(data.access_token);if(user.user_id!==old.user_id||user.login.toLowerCase()!==botLogin)throw Error('Токен от другого Twitch-аккаунта');saveToken(data,user);return data.access_token;}
 async function access(){const r=current();if(!r)return null;return r.expires_at<Date.now()+30*60*1000?refresh():r.access;}
 function transaction(fn){db.exec('BEGIN IMMEDIATE');try{const result=fn();db.exec('COMMIT');return result;}catch(e){db.exec('ROLLBACK');throw e;}}
+db.exec('CREATE TABLE IF NOT EXISTS kiss_cooldowns(player_id TEXT PRIMARY KEY NOT NULL,next_at INTEGER NOT NULL)');
 function seen(msg,now){return db.prepare('INSERT OR IGNORE INTO seen(message_id,created_at) VALUES(?,?)').run(msg,now).changes===1;}
 const duelFees=createDuelFees(db,transaction);
 function player(id,login){db.prepare('INSERT OR IGNORE INTO players(id,login) VALUES(?,?)').run(id,login);db.prepare('UPDATE players SET login=? WHERE id=? AND login<>?').run(login,id,login);return db.prepare('SELECT * FROM players WHERE id=?').get(id);}
@@ -307,6 +308,8 @@ async function handle(login,id,msg,mid,now){
  });
  else if(cmd==='!чмок'||/^!чмок\s/.test(cmd))output=transaction(()=>{
   if(!seen(mid,now))return null;
+  const cooldown=db.prepare('INSERT INTO kiss_cooldowns(player_id,next_at) VALUES(?,?) ON CONFLICT(player_id) DO UPDATE SET next_at=excluded.next_at WHERE kiss_cooldowns.next_at<=?').run(id,now+10000,now);
+  if(!cooldown.changes)return null;
   if(cmd==='!чмок')return 'Чмок, @'+login+'!';
   const match=/^!чмок\s+@?([a-z0-9_]{1,25})$/.exec(cmd);
   if(!match)return '@'+login+', используй !чмок @ник.';
