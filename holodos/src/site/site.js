@@ -92,14 +92,13 @@ function applyCaseCatalog(catalog){for(const c of catalog){const card=document.q
  card.querySelector('.case-reward-list').innerHTML=c.rewards.map(r=>'<div><span class="'+caseRewardClass(r)+'">'+esc(r.label)+'</span><strong>'+Number(r.weight).toLocaleString('ru-RU',{maximumFractionDigits:6})+'%</strong></div>').join('');
  casePreviewNames[c.id]=c.title;casePreviewPools[c.id]=c.rewards.map(r=>({...r}));}
 }
-const secretCaseCard=document.getElementById('secret-case-card');
 const secretCaseOpen=document.getElementById('secret-case-open');
 const secretCaseResult=document.getElementById('secret-case-result');
 async function refreshSecretCase(){
  const {award}=await api('/api/cases/secret');
  secretCaseOpen.dataset.awardId=award?.id||'';
  secretCaseOpen.hidden=!award;
- secretCaseCard.hidden=!award&&!secretCaseResult.textContent;
+
 }
 secretCaseOpen.addEventListener('click',async()=>{
  const awardId=Number(secretCaseOpen.dataset.awardId);
