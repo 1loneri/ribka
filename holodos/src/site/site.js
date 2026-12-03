@@ -98,6 +98,7 @@ async function refreshSecretCase(){
  const {award}=await api('/api/cases/secret');
  secretCaseOpen.dataset.awardId=award?.id||'';
  secretCaseOpen.hidden=!award;
+ secretCaseOpen.textContent=award?.cost?'Открыть за '+fmt(award.cost)+' W':'Открыть';
 
 }
 secretCaseOpen.addEventListener('click',async()=>{
@@ -106,7 +107,7 @@ secretCaseOpen.addEventListener('click',async()=>{
  secretCaseOpen.disabled=true;
  try{
   const result=await supportPost('/api/cases/secret/open',{awardId});
-  secretCaseResult.textContent='Выпала рамка «'+result.label+'». Её можно выбрать в профиле.';
+  secretCaseResult.textContent=result.frame?'Выпала рамка «'+result.label+'». Её можно выбрать в профиле.':'Выпало '+result.label+'.';
   secretCaseOpen.hidden=true;
   await refreshMe({background:true});
  }catch(error){notice(error.message);}
