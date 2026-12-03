@@ -2372,3 +2372,5 @@ body[data-site-theme="gta6"] #profile-content :is(.stat span,.profile-muted,.mut
  .owned-frame[data-equip-frame="mercury-ring"] img{animation:mercury-ring-turn 9s linear infinite}
 }
 @keyframes mercury-ring-turn{to{transform:rotate(1turn)}}
+
+#secret-case-card[hidden],#secret-case-open[hidden]{display:none}

@@ -19,6 +19,7 @@ import {createChatCases} from './chat-cases.js';
 import {shouldCountChatMessage} from './chat-statistics.js';
 import {createCaseCatalog} from './case-catalog.js';
 import {createCosmetics,cosmeticCatalog} from './cosmetics.js';
+import {createSecretCases} from './secret-cases.js';
 import {createFrames} from './frames.js';
 import {createReviews} from './reviews.js';
 import {createDuelVisuals} from './duel-visuals.js';
@@ -45,6 +46,7 @@ export function createSite({db,publicUrl,app,tokenRequest,validate,player,transa
  const siteKey=createHash('sha256').update('war1ouss-web:'+secret).digest();
  const sitePages=new Set(['/','/casino','/cases','/duels','/top','/chat','/shop','/profile','/help','/requests','/widget','/giveaways','/giveaways/manage']);
  const assetFiles={
+  '/assets/case-permafrost.webp':{file:new URL('./site/case-permafrost.webp',import.meta.url),type:'image/webp'},
   '/assets/frame-signal-ring.webp':{file:new URL('./site/frame-signal-ring.webp',import.meta.url),type:'image/webp'},
   '/assets/frame-mercury-ring.webp':{file:new URL('./site/frame-mercury-ring.webp',import.meta.url),type:'image/webp'},
   '/assets/frame-hud-ring.webp':{file:new URL('./site/frame-hud-ring.webp',import.meta.url),type:'image/webp'},
@@ -120,6 +122,7 @@ export function createSite({db,publicUrl,app,tokenRequest,validate,player,transa
  const adminWallet=createAdminWallet(db,transaction);
  freezeEarlyTesters(db);
  const notifications=createNotifications(db,isAdminSession);
+ const secretCases=createSecretCases(db,transaction);
  const debts=createDebts({db,transaction,lookup:adminWallet.lookup});
  const tickets=createCaseTickets(db,transaction);
  const twitchRewards=createTwitchRewards({db,transaction,connections:channelConnections,tickets,controls});
@@ -314,6 +317,7 @@ export function createSite({db,publicUrl,app,tokenRequest,validate,player,transa
     if(path==='/api/shop/vip'){json(res,200,vipShop.settings());return true;}
     if(path==='/api/chat-leaderboard'){json(res,200,chatLeaderboard(url.searchParams.get('page')));return true;}
     if(path==='/api/leaderboard'){json(res,200,leaderboard(url.searchParams.get('page')));return true;}
+    if(path==='/api/cases/secret'){const session=getSession(req);json(res,200,{award:session?secretCases.status(session.player_id):null});return true;}
     if(path==='/api/cases'){json(res,200,{cases:publicCases(),previewOnly:false,activeCaseIds:['chat','coins','donation','twitch','vip','subscriber']});return true;}
     if(path==='/api/reviews'){const session=getSession(req);json(res,200,{reviews:reviews.list(),eligibleOrders:reviews.eligible(session)});return true;}
     if(path==='/api/frames'){json(res,200,{frames:frames.publicFrames((url.searchParams.get('logins')||'').toLowerCase().split(',')),cosmetics:cosmetics.publicLooks((url.searchParams.get('logins')||'').toLowerCase().split(','))});return true;}
@@ -392,6 +396,10 @@ export function createSite({db,publicUrl,app,tokenRequest,validate,player,transa
     if(path==='/api/shop/vip'){controls.requireEnabled('shop:vip');const rid=actionId(data);if(!Number.isSafeInteger(data.expectedPrice)||data.expectedPrice<1)throw Error('Неверная цена VIP');json(res,200,vipShop.buy(session,rid,data.expectedPrice));return true;}
     if(path==='/api/cases/donation/open'){const rid=actionId(data),status=await streamStatus.get();json(res,200,chatCases.openDonation(session,rid,isAdminSession(session)||status.live===true));return true;}
     if(path==='/api/cases/coins/open'){if(!Number.isSafeInteger(data.expectedCost)||data.expectedCost<=0)throw Error('Неверная цена');const rid=actionId(data),status=await streamStatus.get();json(res,200,chatCases.openCoins(session,rid,isAdminSession(session)||status.live===true,data.expectedCost));return true;}
+    if(path==='/api/cases/secret/open'){
+     if(!Number.isSafeInteger(data.awardId)||data.awardId<1){json(res,400,{error:'Неверный номер кейса.'});return true;}
+     json(res,200,secretCases.open(session.player_id,data.awardId));return true;
+    }
     if(path==='/api/cases/chat/open'){const rid=actionId(data),status=await streamStatus.get();json(res,200,chatCases.open(session,rid,isAdminSession(session)||status.live===true));return true;}
     if(path==='/api/duels/equip'){json(res,200,duelVisuals.equip(session.player_id,String(data.can||'')));return true;}
     if(path==='/api/cosmetics/equip'){json(res,200,cosmetics.equip(session.player_id,String(data.kind||''),String(data.item||'')));return true;}
@@ -467,5 +475,5 @@ export function createSite({db,publicUrl,app,tokenRequest,validate,player,transa
   }
   return false;
  }
- return {handle,oauthCallback,recordSpin,trackChat,isAdminRequest,cases,chatCases,adminWallet,debts,vipShop,manualVp,vpShop,caseManagement,uploads,controls,twitchRewards,support,reviews,duelVisuals,giveaways,extensionAuth,frames,cosmetics,cosmeticNames,isAdminIdentity:isAdminSession,adminIdentity:req=>{const s=getSession(req);return s&&isAdminSession(s)?s:{player_id:'admin-panel',login:'Администратор'};}};
+ return {secretCases,handle,oauthCallback,recordSpin,trackChat,isAdminRequest,cases,chatCases,adminWallet,debts,vipShop,manualVp,vpShop,caseManagement,uploads,controls,twitchRewards,support,reviews,duelVisuals,giveaways,extensionAuth,frames,cosmetics,cosmeticNames,isAdminIdentity:isAdminSession,adminIdentity:req=>{const s=getSession(req);return s&&isAdminSession(s)?s:{player_id:'admin-panel',login:'Администратор'};}};
 }

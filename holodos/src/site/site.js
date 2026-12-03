@@ -92,7 +92,28 @@ function applyCaseCatalog(catalog){for(const c of catalog){const card=document.q
  card.querySelector('.case-reward-list').innerHTML=c.rewards.map(r=>'<div><span class="'+caseRewardClass(r)+'">'+esc(r.label)+'</span><strong>'+Number(r.weight).toLocaleString('ru-RU',{maximumFractionDigits:6})+'%</strong></div>').join('');
  casePreviewNames[c.id]=c.title;casePreviewPools[c.id]=c.rewards.map(r=>({...r}));}
 }
-async function refreshCases(){try{const r=await api('/api/cases');if(Array.isArray(r.cases))applyCaseCatalog(r.cases);}catch(error){console.warn('Не удалось обновить каталог кейсов:',error.message);}}
+const secretCaseCard=document.getElementById('secret-case-card');
+const secretCaseOpen=document.getElementById('secret-case-open');
+const secretCaseResult=document.getElementById('secret-case-result');
+async function refreshSecretCase(){
+ const {award}=await api('/api/cases/secret');
+ secretCaseOpen.dataset.awardId=award?.id||'';
+ secretCaseOpen.hidden=!award;
+ secretCaseCard.hidden=!award&&!secretCaseResult.textContent;
+}
+secretCaseOpen.addEventListener('click',async()=>{
+ const awardId=Number(secretCaseOpen.dataset.awardId);
+ if(!awardId||secretCaseOpen.disabled)return;
+ secretCaseOpen.disabled=true;
+ try{
+  const result=await supportPost('/api/cases/secret/open',{awardId});
+  secretCaseResult.textContent='Выпала рамка «'+result.label+'». Её можно выбрать в профиле.';
+  secretCaseOpen.hidden=true;
+  await refreshMe({background:true});
+ }catch(error){notice(error.message);}
+ finally{secretCaseOpen.disabled=false;}
+});
+async function refreshCases(){refreshSecretCase().catch(error=>console.warn('Секретный кейс:',error.message));try{const r=await api('/api/cases');if(Array.isArray(r.cases))applyCaseCatalog(r.cases);}catch(error){console.warn('Не удалось обновить каталог кейсов:',error.message);}}
 
 function pendingCaseKey(type='chat'){return 'war1ouss-'+type+'-case-request:'+state.me?.player?.id;}
 function pendingCaseRequest(type='chat'){try{return sessionStorage.getItem(pendingCaseKey(type))||'';}catch{return '';}}
