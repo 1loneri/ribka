@@ -5,7 +5,7 @@
  const host=document.getElementById('cosmetic-gallery');if(!host)return;
  let selected='frames',lastKey='';const themeCache=new Map();
  const escape=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
- function avatar(frame=''){const url=safeAvatar(state.me?.player?.avatar);return '<span class="gallery-avatar equipped-avatar" data-equipped-frame="'+escape(frame)+'">'+(url?'<img src="'+escape(url)+'" alt="">':'<span>W</span>')+'</span>';}
+ function avatar(frame=''){const url=safeAvatar(state.me?.player?.avatar);return '<span class="gallery-avatar equipped-avatar" data-equipped-frame="'+escape(frame)+'">'+(url?'<img src="'+escape(url)+'" alt="">':'<span>W</span>')+'<span class="avatar-wing avatar-wing-left" aria-hidden="true"></span><span class="avatar-wing avatar-wing-right" aria-hidden="true"></span></span>'; }
  function sample(kind,id,label){const escaped=escape(id),asset=(siteFeatures.assets||[]).find(a=>a.enabled&&a.id===id),caption='<figcaption>'+escape(label)+'</figcaption>';let visual='';
   if(kind==='frames')visual='<div class="cosmetic-visual cosmetic-visual--frame">'+avatar(id)+'</div>';
   if(kind==='profile')visual='<div class="cosmetic-visual cosmetic-profile-preview" data-profile="'+escaped+'">'+(asset?.kind==='profile'&&asset.src?(asset.mime?.startsWith('text/html')?'<iframe sandbox loading="lazy" src="'+escape(asset.src)+'" title="'+escape(label)+'"></iframe>':'<img class="sample-background" loading="lazy" src="'+escape(asset.src)+'" alt="">'):'')+'<span class="sample-avatar"></span><span class="sample-lines"><i></i><i></i></span><span class="sample-stats"><i></i><i></i><i></i></span></div>';
