@@ -2256,7 +2256,7 @@ body[data-site-theme="gta6"] #profile-content :is(.stat span,.profile-muted,.mut
 #view-top .player-extras :is(.player-cosmetic-title,.role-title,.chat-badge) {
  font-size:11px;line-height:15px;min-height:22px;padding:2px 7px;
 }
-#view-top .equipped-avatar[data-equipped-frame="hat"]::after {top:-82%}
+#view-top .equipped-avatar[data-equipped-frame="hat"]::after {left:-37.5%;top:-60%;width:175%;height:175%}
 @media(max-width:600px){
  #view-top .player-avatar {width:36px;height:36px;flex-basis:36px}
  #view-top .rank-name .player-line > b,#view-top .rank-score {font-size:14px}
