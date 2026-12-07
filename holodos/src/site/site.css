@@ -2411,3 +2411,4 @@ body[data-site-theme="gta6"] #profile-content :is(.stat span,.profile-muted,.mut
 
 /* Compact silver winged avatar frame. */
 .equipped-avatar[data-equipped-frame="wings"]::after{inset:-12%;background-image:url("/assets/frame-wings.png");background-size:contain;filter:drop-shadow(0 0 2px #c5efff88);z-index:3}
+@media(prefers-reduced-motion:no-preference){.equipped-avatar[data-equipped-frame="wings"]::after{transform-origin:50% 50%;animation:winged-frame-flutter 4.2s ease-in-out infinite}@keyframes winged-frame-flutter{0%,82%,100%{transform:rotate(0) scale(1)}86%{transform:rotate(-1.6deg) scale(1.015)}90%{transform:rotate(1.4deg) scale(1.01)}94%{transform:rotate(-.8deg) scale(1.005)}98%{transform:rotate(0) scale(1)}}}
