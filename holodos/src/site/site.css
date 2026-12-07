@@ -2408,3 +2408,6 @@ body[data-site-theme="gta6"] #profile-content :is(.stat span,.profile-muted,.mut
 [data-name-font="rounded"],[data-name-font="rounded"]>b{font-family:'Trebuchet MS',Arial,sans-serif!important;font-weight:700}
 [data-name-font="italic"],[data-name-font="italic"]>b{font-family:'Palatino Linotype',Georgia,serif!important;font-style:italic;font-weight:700}
 [data-name-font="tech"],[data-name-font="tech"]>b{font-family:'Arial Black',Impact,sans-serif!important;font-weight:900;letter-spacing:.025em}
+
+/* Compact silver winged avatar frame. */
+.equipped-avatar[data-equipped-frame="wings"]::after{inset:-12%;background-image:url("/assets/frame-wings.png");background-size:contain;filter:drop-shadow(0 0 2px #c5efff88);z-index:3}
