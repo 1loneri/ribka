@@ -42,7 +42,7 @@ export function createSite({db,publicUrl,app,tokenRequest,validate,player,transa
  const duelVisuals=createDuelVisuals(db);
  db.exec("CREATE TABLE IF NOT EXISTS cosmetic_profiles(player_id TEXT PRIMARY KEY,frame TEXT NOT NULL DEFAULT '',title TEXT NOT NULL DEFAULT '',name_color TEXT NOT NULL DEFAULT '',name_font TEXT NOT NULL DEFAULT '');");
  if(!db.prepare("PRAGMA table_info(cosmetic_profiles)").all().some(column=>column.name==="name_font"))db.exec("ALTER TABLE cosmetic_profiles ADD COLUMN name_font TEXT NOT NULL DEFAULT ''");
- const frames=createFrames(db,transaction);
+ const frames=createFrames(db,transaction,controls.enabled);
  const cosmetics=createCosmetics(db,transaction);
  const cosmeticNames=createCosmeticNames(db,transaction,{...cosmeticCatalog,frame:frames.catalog,can:duelVisuals.catalog},caseRewardOptions);
  const siteKey=createHash('sha256').update('war1ouss-web:'+secret).digest();
@@ -126,7 +126,7 @@ export function createSite({db,publicUrl,app,tokenRequest,validate,player,transa
  db.exec("CREATE INDEX IF NOT EXISTS idx_fridge_spins_player ON fridge_spins(player_id,id DESC);");
  db.exec("CREATE TABLE IF NOT EXISTS chat_stats(player_id TEXT PRIMARY KEY,login TEXT NOT NULL,message_count INTEGER NOT NULL DEFAULT 0,last_seen INTEGER NOT NULL DEFAULT 0);");
  if(!db.prepare('PRAGMA table_info(chat_stats)').all().some(c=>c.name==='badges_json'))db.exec("ALTER TABLE chat_stats ADD COLUMN badges_json TEXT NOT NULL DEFAULT '{}'");
- const chatLeaderboard=createChatLeaderboard(db);
+ const chatLeaderboard=createChatLeaderboard(db,controls.enabled);
  const adminWallet=createAdminWallet(db,transaction);
  freezeEarlyTesters(db);
  const notifications=createNotifications(db,isAdminSession);
